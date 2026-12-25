@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#060e18">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Tombola">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+        }
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tombola Meccanica - Edizione Steampunk</title>
+    <!-- Font Steampunk / Vittoriano da Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+    <!-- Tone.js per effetti sonori meccanici procedurali -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        /* Palette Steampunk Blu Scuro & Ottone */
+        :root {
+            --bg-abyss: #060e18;
+            --bg-blueprint: #0b1b2d;
+            --brass-light: #f3d27a;
+            --brass-mid: #c59b27;
+            --brass-dark: #7a5813;
+            --copper: #b86f43;
+            --steam-glow: rgba(114, 198, 255, 0.25);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 16px 12px 32px;
+            min-height: 100vh;
+            background-color: var(--bg-abyss);
+            background-image: 
+                radial-gradient(circle at 50% 20%, #102a45 0%, var(--bg-abyss) 80%),
+                linear-gradient(rgba(197, 155, 39, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(197, 155, 39, 0.04) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            font-family: 'Cinzel', serif;
+            color: var(--brass-light);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Decorazioni steampunk accennate (quadrante, tubature, blueprint) */
+        .bg-decor {
+            position: fixed;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .bg-compass {
+            top: 50%;
+            left: 50%;
+            width: min(760px, 95vw);
+            height: min(760px, 95vw);
+            transform: translate(-50%, -50%);
+            opacity: 0.06;
+            animation: spinSlow 140s linear infinite;
+        }
+        .bg-pipes-left {
+            top: 0;
+            left: 24px;
+            width: 48px;
+            height: 100vh;
+            opacity: 0.09;
+        }
+        .bg-pipes-right {
+            top: 0;
+            right: 24px;
+            width: 48px;
+            height: 100vh;
+            opacity: 0.09;
+        }
+
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes spinSlowReverse {
+            from { transform: rotate(360deg); }
+            to { transform: rotate(0deg); }
+        }
+
+        .main-wrapper {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* Titolo decorativo */
+        .title-plate {
+            text-align: center;
+            padding: 10px 28px;
+            border: 2px solid var(--brass-mid);
+            border-radius: 12px;
+            background: linear-gradient(180deg, rgba(16, 38, 61, 0.92), rgba(7, 17, 29, 0.96));
+            box-shadow: 0 6px 20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(243,210,122,0.4);
+        }
+        .title-plate h1 {
+            margin: 0;
+            font-size: clamp(1.5rem, 5vw, 2.2rem);
+            font-weight: 800;
+            letter-spacing: 3px;
+            background: linear-gradient(180deg, #fff1c1 0%, var(--brass-light) 45%, var(--brass-mid) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .title-plate p {
+            margin: 2px 0 0;
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
+            font-size: 0.9rem;
+            color: #9ec5e6;
+        }
+
+        /* Area superiore: Sacchetto + Gettone + Smorfia */
+        .draw-arena {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        @media (min-width: 768px) {
+            .draw-arena {
+                grid-template-columns: 280px 1fr;
+                align-items: stretch;
+            }
+        }
+
+        /* Pannello in ottone/blu */
+        .brass-panel {
+            background: linear-gradient(145deg, rgba(18, 42, 68, 0.92), rgba(8, 20, 34, 0.96));
+            border: 2px solid var(--brass-mid);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 
+                0 12px 30px rgba(0,0,0,0.7),
+                inset 0 1px 1px rgba(243, 210, 122, 0.35);
+            position: relative;
+        }
+
+        /* Sacchetto virtuale interattivo */
+        .sacchetto-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            text-align: center;
+        }
+        .sacchetto-btn {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #244f7a 0%, #0d2136 65%, #050d17 100%);
+            border: 3px solid var(--brass-light);
+            box-shadow: 
+                0 10px 25px rgba(0,0,0,0.7),
+                0 0 25px var(--steam-glow),
+                inset 0 2px 8px rgba(243, 210, 122, 0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.2s ease;
+            position: relative;
+        }
+        .sacchetto-btn:hover:not(:disabled) {
+            transform: scale(1.04);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.8), 0 0 35px rgba(243, 210, 122, 0.35);
+        }
+        .sacchetto-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+        .sacchetto-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .sacchetto-btn.shaking {
+            animation: bagShake 0.4s ease-in-out;
+        }
+
+        @keyframes bagShake {
+            0%, 100% { transform: rotate(0deg); }
+            20% { transform: rotate(-10deg) scale(1.03); }
+            40% { transform: rotate(10deg) scale(1.03); }
+            60% { transform: rotate(-7deg); }
+            80% { transform: rotate(7deg); }
+        }
+
+        .sacchetto-label {
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: var(--brass-light);
+            margin-top: 6px;
+        }
+        .remaining-badge {
+            font-family: 'Playfair Display', serif;
+            font-size: 0.85rem;
+            color: #9ec5e6;
+        }
+
+        /* Palco del Gettone Estratto e Smorfia */
+        .token-stage {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 14px;
+            min-height: 230px;
+        }
+
+        /* Gettone Rotondo in Ottone e Smalto Blu */
+        .drawn-token {
+            width: 124px;
+            height: 124px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fff0b8 0%, #d4a63a 35%, #8a6214 75%, #4a3206 100%);
+            padding: 8px;
+            box-shadow: 
+                0 12px 28px rgba(0,0,0,0.75),
+                0 0 25px rgba(243, 210, 122, 0.35),
+                inset 0 2px 4px rgba(255,255,255,0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .drawn-token.pop-in {
+            animation: tokenPop 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+        }
+        @keyframes tokenPop {
+            0% { transform: scale(0.2) rotate(-180deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        .drawn-token-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 40% 35%, #1d3f63 0%, #0b1c2e 80%);
+            border: 2px solid #f3d27a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.85);
+        }
+        .drawn-number {
+            font-size: 3.1rem;
+            font-weight: 800;
+            line-height: 1;
+            background: linear-gradient(180deg, #fff6d1 0%, var(--brass-light) 55%, var(--brass-mid) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,0.8));
+        }
+
+        /* Riquadro della Smorfia */
+        .smorfia-box {
+            width: 100%;
+            max-width: 460px;
+            background: rgba(4, 11, 20, 0.7);
+            border: 1px solid var(--brass-dark);
+            border-radius: 10px;
+            padding: 12px 18px;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.6);
+        }
+        .smorfia-tag {
+            font-size: 0.68rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #7eb2dd;
+            margin-bottom: 4px;
+        }
+        .smorfia-text {
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
+            font-size: clamp(1.15rem, 3.5vw, 1.45rem);
+            font-weight: 600;
+            color: #ffeab3;
+            margin: 0;
+        }
+
+        /* Tabellone dei 90 numeri */
+        .tabellone-panel {
+            width: 100%;
+        }
+        .tabellone-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .tabellone-title {
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            color: var(--brass-light);
+        }
+        .tabellone-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .tabellone-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 6px;
+        }
+        @media (max-width: 520px) {
+            .tabellone-grid {
+                grid-template-columns: repeat(6, 1fr);
+                gap: 5px;
+            }
+        }
+
+        .cell-token {
+            aspect-ratio: 1 / 1;
+            border-radius: 50%;
+            background: rgba(6, 16, 28, 0.85);
+            border: 1px solid rgba(197, 155, 39, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(0.8rem, 2.2vw, 1.05rem);
+            font-weight: 600;
+            color: rgba(158, 197, 230, 0.45);
+            transition: all 0.25s ease;
+        }
+        .cell-token.extracted {
+            background: radial-gradient(circle at 35% 30%, #f5d882 0%, #c59b27 65%, #7a5813 100%);
+            border-color: #fff2c2;
+            color: #081524;
+            font-weight: 800;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.6), 0 0 10px rgba(243, 210, 122, 0.35);
+            transform: scale(1.03);
+        }
+        .cell-token.last-drawn {
+            box-shadow: 0 0 0 2px #fff6d1, 0 0 16px rgba(114, 198, 255, 0.85);
+            transform: scale(1.1);
+            z-index: 2;
+        }
+
+        /* Pulsanti Steampunk */
+        .steam-btn {
+            padding: 9px 16px;
+            border-radius: 8px;
+            border: 1.5px solid var(--brass-light);
+            background: linear-gradient(180deg, #b88b28 0%, #7d5912 100%);
+            color: #fff6d9;
+            font-family: 'Cinzel', serif;
+            font-weight: 800;
+            font-size: 0.78rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #3f2b06, 0 6px 12px rgba(0,0,0,0.5);
+            transition: transform 0.1s, filter 0.15s;
+        }
+        .steam-btn:hover:not(:disabled) { filter: brightness(1.1); }
+        .steam-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 #3f2b06; }
+        .steam-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .steam-btn.secondary {
+            background: linear-gradient(180deg, #1b3b5c 0%, #0d1f33 100%);
+            border-color: var(--brass-mid);
+            color: #b8d8f8;
+            box-shadow: 0 4px 0 #050c14;
+        }
+
+
+        /* Barra comandi e interruttore in ottone */
+        .tabellone-panel[hidden] { display: none; }
+        .control-bar {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 10px 20px;
+        }
+        .brass-switch {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        .brass-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+        .switch-track {
+            width: 58px;
+            height: 28px;
+            border-radius: 14px;
+            border: 2px solid var(--brass-mid);
+            background: #060e18;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.8);
+            position: relative;
+        }
+        .switch-knob {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #fff0b8 0%, #c59b27 55%, #5a3f08 100%);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.7);
+            transition: transform 0.2s ease;
+        }
+        .brass-switch input:checked + .switch-track { background: #5a3f08; }
+        .brass-switch input:checked + .switch-track .switch-knob { transform: translateX(30px); }
+        .brass-switch input:focus-visible + .switch-track { outline: 2px solid #9ec5e6; outline-offset: 2px; }
+
+        /* Smartphone: tutta l'app in una schermata */
+        @media (max-width: 767px) {
+            body { padding: 8px 10px; min-height: 100dvh; }
+            .main-wrapper { min-height: calc(100dvh - 16px); justify-content: space-evenly; gap: 8px; }
+            .title-plate { padding: 4px 18px; }
+            .title-plate h1 { font-size: 1.3rem; }
+            .title-plate p { font-size: 0.75rem; }
+            .draw-arena { gap: 8px; }
+            .brass-panel { padding: 10px; }
+            .sacchetto-container { gap: 6px; }
+            .sacchetto-btn { width: clamp(110px, 19dvh, 150px); height: clamp(110px, 19dvh, 150px); }
+            .sacchetto-btn svg { width: 46%; height: 46%; }
+            .sacchetto-label { font-size: 0.7rem; margin-top: 2px; }
+            .token-stage { min-height: 0; gap: 8px; }
+            .drawn-token { width: clamp(92px, 15dvh, 124px); height: clamp(92px, 15dvh, 124px); }
+            .drawn-number { font-size: clamp(2.3rem, 6dvh, 3.1rem); }
+            .smorfia-box { padding: 6px 10px; min-height: 68px; }
+            .smorfia-text { font-size: 1.05rem; }
+            .steam-btn { padding: 7px 10px; font-size: 0.7rem; }
+
+            /* Con l'elenco aperto il resto si compatta */
+            body.board-open .title-plate p,
+            body.board-open .remaining-badge,
+            body.board-open .smorfia-tag,
+            body.board-open .sacchetto-label { display: none; }
+            body.board-open .draw-arena { grid-template-columns: 116px 1fr; }
+            body.board-open .sacchetto-container { padding: 6px; }
+            body.board-open .sacchetto-btn { width: 92px; height: 92px; }
+            body.board-open .token-stage { padding: 6px; gap: 4px; }
+            body.board-open .drawn-token { width: 72px; height: 72px; padding: 5px; }
+            body.board-open .drawn-number { font-size: 1.8rem; }
+            body.board-open .smorfia-box { min-height: 46px; padding: 4px 6px; }
+            body.board-open .smorfia-text { font-size: 0.85rem; }
+            .tabellone-panel { padding: 8px; }
+            .tabellone-grid { grid-template-columns: repeat(10, 1fr); gap: 3px; }
+            .cell-token { font-size: 0.75rem; }
+        }
+        a.steam-btn { text-decoration: none; display: inline-block; }
+        .tabellone-controls { justify-content: center; }
+    </style>
+</head>
+<body>
+
+    <!-- Quadrante astrale / bussola steampunk accennata al centro -->
+    <svg class="bg-decor bg-compass" viewBox="0 0 400 400" fill="none">
+        <circle cx="200" cy="200" r="190" stroke="#f3d27a" stroke-width="1.2" stroke-dasharray="6 8"/>
+        <circle cx="200" cy="200" r="168" stroke="#c59b27" stroke-width="1.5"/>
+        <circle cx="200" cy="200" r="120" stroke="#f3d27a" stroke-width="1" stroke-dasharray="3 6"/>
+        <circle cx="200" cy="200" r="70" stroke="#c59b27" stroke-width="1"/>
+        <line x1="200" y1="10" x2="200" y2="390" stroke="#f3d27a" stroke-width="0.8"/>
+        <line x1="10" y1="200" x2="390" y2="200" stroke="#f3d27a" stroke-width="0.8"/>
+        <line x1="65" y1="65" x2="335" y2="335" stroke="#c59b27" stroke-width="0.6" stroke-dasharray="4 6"/>
+        <line x1="335" y1="65" x2="65" y2="335" stroke="#c59b27" stroke-width="0.6" stroke-dasharray="4 6"/>
+        <polygon points="200,26 208,192 200,200 192,192" fill="#f3d27a"/>
+        <polygon points="200,374 208,208 200,200 192,208" fill="#c59b27"/>
+    </svg>
+
+    <!-- Tubature verticali e manometro accennati ai lati -->
+    <svg class="bg-decor bg-pipes-left" viewBox="0 0 48 800" preserveAspectRatio="none" fill="none">
+        <line x1="14" y1="0" x2="14" y2="800" stroke="#c59b27" stroke-width="3"/>
+        <line x1="34" y1="0" x2="34" y2="800" stroke="#7a5813" stroke-width="2"/>
+        <rect x="8" y="180" width="12" height="10" rx="2" fill="#c59b27"/>
+        <rect x="8" y="420" width="12" height="10" rx="2" fill="#c59b27"/>
+        <rect x="28" y="610" width="12" height="10" rx="2" fill="#c59b27"/>
+        <circle cx="14" cy="300" r="12" fill="#0b1b2d" stroke="#f3d27a" stroke-width="2"/>
+        <line x1="14" y1="300" x2="21" y2="293" stroke="#f3d27a" stroke-width="1.5"/>
+    </svg>
+    <svg class="bg-decor bg-pipes-right" viewBox="0 0 48 800" preserveAspectRatio="none" fill="none">
+        <line x1="34" y1="0" x2="34" y2="800" stroke="#c59b27" stroke-width="3"/>
+        <line x1="14" y1="0" x2="14" y2="800" stroke="#7a5813" stroke-width="2"/>
+        <rect x="28" y="140" width="12" height="10" rx="2" fill="#c59b27"/>
+        <rect x="28" y="520" width="12" height="10" rx="2" fill="#c59b27"/>
+        <circle cx="34" cy="410" r="12" fill="#0b1b2d" stroke="#f3d27a" stroke-width="2"/>
+        <line x1="34" y1="410" x2="27" y2="404" stroke="#f3d27a" stroke-width="1.5"/>
+    </svg>
+
+    <main class="main-wrapper">
+        <!-- Titolo -->
+        <header class="title-plate">
+            <h1>LA TOMBOLA</h1>
+            <p>Sacchetto Virtuale & Smorfia Napoletana</p>
+        </header>
+
+        <!-- Arena di estrazione -->
+        <section class="draw-arena">
+            <!-- Sacchetto Virtuale -->
+            <div class="brass-panel sacchetto-container">
+                <button id="sacchetto-btn" class="sacchetto-btn" title="Clicca per estrarre un numero">
+                    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M22 14L26 20H38L42 14C39 10 35 12 32 10C29 12 25 10 22 14Z" fill="#c59b27" stroke="#fff2c2" stroke-width="1.5"/>
+                        <path d="M25 20H39C48 28 52 40 48 50C45 56 39 58 32 58C25 58 19 56 16 50C12 40 16 28 25 20Z" fill="#1b3b5c" stroke="#f3d27a" stroke-width="2.5"/>
+                        <path d="M23 23H41" stroke="#f3d27a" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="32" cy="40" r="9" fill="#0d2136" stroke="#c59b27" stroke-width="2"/>
+                        <text x="32" y="44" text-anchor="middle" fill="#f3d27a" font-family="Cinzel, serif" font-weight="800" font-size="11">?</text>
+                    </svg>
+                    <span class="sacchetto-label">Estrai Gettone</span>
+                </button>
+                <div class="remaining-badge">
+                    Rimasti nel sacchetto: <strong id="remaining-count" style="color: var(--brass-light);">90</strong> / 90
+                </div>
+            </div>
+
+            <!-- Gettone estratto + Smorfia -->
+            <div class="brass-panel token-stage">
+                <div id="drawn-token" class="drawn-token">
+                    <div class="drawn-token-inner">
+                        <span id="drawn-number" class="drawn-number">—</span>
+                    </div>
+                </div>
+                <div class="smorfia-box">
+                    <div class="smorfia-tag">La Smorfia Napoletana</div>
+                    <p id="smorfia-text" class="smorfia-text">Tocca il sacchetto per iniziare l'estrazione</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Comandi -->
+        <div class="control-bar">
+            <label class="brass-switch">
+                <input id="board-toggle" type="checkbox" role="switch" aria-controls="board-panel">
+                <span class="switch-track"><span class="switch-knob"></span></span>
+                <span>Numeri estratti</span>
+            </label>
+            <div class="tabellone-controls">
+                <button id="sound-btn" class="steam-btn secondary">Audio: ON</button>
+                <button id="reset-btn" class="steam-btn secondary">Ricomincia</button>
+                <a class="steam-btn secondary" href="Cartelle_Tombola.html">Cartelle</a>
+            </div>
+        </div>
+
+        <!-- Tabellone -->
+        <section id="board-panel" class="brass-panel tabellone-panel" hidden>
+            <div id="tabellone-grid" class="tabellone-grid"></div>
+        </section>
+    </main>
+
+    <script>
+        /**
+         * Dizionario completo della Smorfia Napoletana (1 - 90)
+         */
+        const SMORFIA = {
+            1: "L'Italia", 2: "'A piccerella (La bambina)", 3: "'A jatta (La gatta)", 4: "'O puorco (Il maiale)",
+            5: "'A mano (La mano)", 6: "Chella ca guarda 'nterra (Il sesso femminile)", 7: "'O vaso (Il vaso)", 8: "'A Maronna (La Madonna)",
+            9: "'A figliata (La prole)", 10: "'E fasule (I fagioli)", 11: "'E suricille (I topolini)", 12: "'E surdate (I soldati)",
+            13: "Sant'Antonio", 14: "'O mbriaco (L'ubriaco)", 15: "'O guaglione (Il ragazzo)", 16: "'O culo (Il deretano)",
+            17: "'A disgrazia (La sfortuna)", 18: "'O sanghe (Il sangue)", 19: "'A resata (La risata)", 20: "'A festa (La festa)",
+            21: "'A femmena annura (La donna nuda)", 22: "'O pazzo (Il pazzo)", 23: "'O scemo (Lo scemo)", 24: "'E gguardie (Le guardie)",
+            25: "Natale", 26: "Nanninella (La piccola Anna)", 27: "'O càntaro (Il vaso da notte)", 28: "'E zizze (Il seno)",
+            29: "'O pate d''e criature (Il padre dei bambini)", 30: "'E palle d''o tenente (Le palle del tenente)", 31: "'O padrone 'e casa (Il padrone di casa)", 32: "'O capitone (L'anguilla)",
+            33: "Ll'anne 'e Cristo (Gli anni di Cristo)", 34: "'A capa (La testa)", 35: "L'auciello (L'uccellino)", 36: "'E castagnelle (Le nacchere)",
+            37: "'O monaco (Il frate)", 38: "'E mazzate (Le botte)", 39: "'A funa 'nganna (Il cappio al collo)", 40: "'A noja (La noia)",
+            41: "'O curtiello (Il coltello)", 42: "'O cafè (Il caffè)", 43: "Onna pereta fore ô barcone (Donna al balcone)", 44: "'E cancelle (Le carceri)",
+            45: "'O vino buono (Il buon vino)", 46: "'E denare (I soldi)", 47: "'O muorto (Il morto)", 48: "'O muorto che parla (Il morto che parla)",
+            49: "'O piezz''e carne (Il pezzo di carne)", 50: "'O ppane (Il pane)", 51: "'O ciardino (Il giardino)", 52: "'A mamma (La mamma)",
+            53: "'O viecchio (Il vecchio)", 54: "'O cappiello (Il cappello)", 55: "'A museca (La musica)", 56: "'A caruta (La caduta)",
+            57: "'O scartellato (Il gobbo)", 58: "'O paccotto (Il pacco)", 59: "'E pile (I peli)", 60: "'O lamiento (Il lamento)",
+            61: "'O cacciatore (Il cacciatore)", 62: "'O muorto acciso (Il morto ucciso)", 63: "'A sposa (La sposa)", 64: "'A sciammerga (La marsina)",
+            65: "'O chianto (Il pianto)", 66: "'E ddoie zetelle (Le due zitelle)", 67: "'O totaro dint''a chitarra (Il totano nella chitarra)", 68: "'A zuppa cotta (La zuppa cotta)",
+            69: "Sott'e 'ncoppa (Sottosopra)", 70: "'O palazzo (Il palazzo)", 71: "L'ommo 'e merda (L'uomo di niente)", 72: "'A maraviglia (La meraviglia)",
+            73: "'O spitale (L'ospedale)", 74: "'A rotta (La grotta)", 75: "Pulcinella", 76: "'A funtana (La fontana)",
+            77: "'E riavulille (I diavoletti)", 78: "'A bella figliola (La bella ragazza)", 79: "'O mariuolo (Il ladro)", 80: "'A vocca (La bocca)",
+            81: "'E sciure (I fiori)", 82: "'A tavula 'mbandita (La tavola imbandita)", 83: "'O maletiempo (Il maltempo)", 84: "'A cchiesa (La chiesa)",
+            85: "Ll'aneme d''o priatorio (Le anime del purgatorio)", 86: "'A puteca (Il negozio)", 87: "'E perucchie (I pidocchi)", 88: "'E casecavalle (I caciocavalli)",
+            89: "'A vecchia (La vecchia)", 90: "'A paura (La paura)"
+        };
+
+        class TombolaSteampunk {
+            constructor() {
+                this.pool = [];
+                this.extracted = new Set();
+                this.lastNumber = null;
+                this.soundEnabled = true;
+
+                // Riferimenti DOM
+                this.sacchettoBtn = document.getElementById('sacchetto-btn');
+                this.remainingEl = document.getElementById('remaining-count');
+                this.drawnTokenEl = document.getElementById('drawn-token');
+                this.drawnNumberEl = document.getElementById('drawn-number');
+                this.smorfiaTextEl = document.getElementById('smorfia-text');
+                this.gridEl = document.getElementById('tabellone-grid');
+                this.resetBtn = document.getElementById('reset-btn');
+                this.soundBtn = document.getElementById('sound-btn');
+
+                this.cells = new Map();
+                this.synth = null;
+
+                this.initAudio();
+                this.buildBoard();
+                this.resetGame();
+                this.bindEvents();
+                this.restoreGame();
+            }
+
+            initAudio() {
+                if (typeof Tone !== 'undefined') {
+                    this.synth = new Tone.MembraneSynth({
+                        pitchDecay: 0.04,
+                        octaves: 3,
+                        envelope: { attack: 0.005, decay: 0.15, sustain: 0, release: 0.08 }
+                    }).toDestination();
+                }
+            }
+
+            playDrawSound() {
+                if (!this.soundEnabled || !this.synth) return;
+                try {
+                    if (Tone.context.state !== 'running') Tone.start();
+                    this.synth.triggerAttackRelease('G3', '16n');
+                } catch (e) {}
+            }
+
+            buildBoard() {
+                this.gridEl.innerHTML = '';
+                this.cells.clear();
+                for (let n = 1; n <= 90; n++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell-token';
+                    cell.textContent = n;
+                    this.gridEl.appendChild(cell);
+                    this.cells.set(n, cell);
+                }
+            }
+
+            resetGame() {
+                this.pool = Array.from({ length: 90 }, (_, i) => i + 1);
+                this.extracted.clear();
+                this.lastNumber = null;
+
+                this.cells.forEach(cell => {
+                    cell.classList.remove('extracted', 'last-drawn');
+                });
+
+                this.drawnNumberEl.textContent = '—';
+                this.smorfiaTextEl.textContent = "Tocca il sacchetto per iniziare l'estrazione";
+                this.remainingEl.textContent = '90';
+                this.sacchettoBtn.disabled = false;
+            }
+
+            saveGame() {
+                // Il Set mantiene l'ordine di estrazione
+                try { localStorage.setItem('tombola-estratti', JSON.stringify([...this.extracted])); } catch (e) {}
+            }
+
+            restoreGame() {
+                let saved = [];
+                try { saved = JSON.parse(localStorage.getItem('tombola-estratti')) || []; } catch (e) {}
+                saved = saved.filter(n => this.pool.includes(n));
+                if (!saved.length) return;
+                saved.forEach(n => {
+                    this.pool.splice(this.pool.indexOf(n), 1);
+                    this.extracted.add(n);
+                    this.cells.get(n).classList.add('extracted');
+                });
+                this.lastNumber = saved[saved.length - 1];
+                this.cells.get(this.lastNumber).classList.add('last-drawn');
+                this.drawnNumberEl.textContent = this.lastNumber;
+                this.smorfiaTextEl.textContent = SMORFIA[this.lastNumber];
+                this.remainingEl.textContent = this.pool.length;
+                this.sacchettoBtn.disabled = this.pool.length === 0;
+            }
+
+            drawNumber() {
+                if (this.pool.length === 0) return;
+
+                this.sacchettoBtn.classList.remove('shaking');
+                void this.sacchettoBtn.offsetWidth;
+                this.sacchettoBtn.classList.add('shaking');
+
+                const idx = Math.floor(Math.random() * this.pool.length);
+                const number = this.pool.splice(idx, 1)[0];
+
+                if (this.lastNumber !== null) {
+                    const prevCell = this.cells.get(this.lastNumber);
+                    if (prevCell) prevCell.classList.remove('last-drawn');
+                }
+
+                this.extracted.add(number);
+                this.lastNumber = number;
+
+                this.drawnNumberEl.textContent = number;
+                this.smorfiaTextEl.textContent = SMORFIA[number];
+                this.remainingEl.textContent = this.pool.length;
+
+                this.drawnTokenEl.classList.remove('pop-in');
+                void this.drawnTokenEl.offsetWidth;
+                this.drawnTokenEl.classList.add('pop-in');
+
+                const cell = this.cells.get(number);
+                if (cell) {
+                    cell.classList.add('extracted', 'last-drawn');
+                }
+
+                this.saveGame();
+                this.playDrawSound();
+
+                if (this.pool.length === 0) {
+                    this.sacchettoBtn.disabled = true;
+                    this.smorfiaTextEl.textContent += " — Sacchetto vuoto!";
+                }
+            }
+
+            bindEvents() {
+                document.getElementById('board-toggle').addEventListener('change', (e) => {
+                    document.getElementById('board-panel').hidden = !e.target.checked;
+                    document.body.classList.toggle('board-open', e.target.checked);
+                });
+                this.sacchettoBtn.addEventListener('click', () => this.drawNumber());
+                this.resetBtn.addEventListener('click', () => { this.resetGame(); this.saveGame(); });
+                this.soundBtn.addEventListener('click', () => {
+                    this.soundEnabled = !this.soundEnabled;
+                    this.soundBtn.textContent = `Audio: ${this.soundEnabled ? 'ON' : 'OFF'}`;
+                });
+            }
+
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            new TombolaSteampunk();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#060e18">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Tombola">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+        }
+    </script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tombola</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; justify-content: center; align-items: center; padding: 16px; background: #060e18 radial-gradient(circle at 50% 15%, #15365a 0%, #060e18 75%); color: #f3d27a; font-family: 'Cinzel', Georgia, serif; -webkit-tap-highlight-color: transparent; }
+main { width: 100%; max-width: 400px; padding: 22px 18px; border: 1px solid #c59b27; border-radius: 18px; outline: 1px solid rgba(197,155,39,.4); outline-offset: 5px; text-align: center; }
+h1 { margin: 0; font-size: 2.3rem; font-weight: 800; letter-spacing: 6px; }
+.sub { margin: 4px 0 0; font-family: 'Playfair Display', Georgia, serif; font-style: italic; color: #9ec5e6; }
+.rule { display: flex; align-items: center; gap: 10px; margin: 16px 0 20px; }
+.rule::before, .rule::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #c59b27, transparent); }
+.rule i { width: 8px; height: 8px; border: 1px solid #f3d27a; transform: rotate(45deg); }
+a { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 16px; border-radius: 14px; text-decoration: none; text-align: left; box-shadow: 0 8px 20px rgba(0,0,0,.5); transition: transform .15s ease; }
+a:active { transform: scale(.98); }
+a:focus-visible { outline: 2px solid #9ec5e6; outline-offset: 3px; }
+a svg { flex: 0 0 68px; width: 68px; height: 68px; }
+strong { display: block; font-size: 1.15rem; letter-spacing: 1.5px; }
+small { display: block; margin-top: 4px; font-family: 'Playfair Display', Georgia, serif; font-size: .85rem; line-height: 1.35; }
+.draw { border: 1.5px solid #c59b27; background: linear-gradient(145deg, #12304f, #0a1a2c); color: #f3d27a; }
+.draw small { color: #9ec5e6; }
+.cards { border: 1.5px solid #d8d1c0; background: #f4f0e6; color: #1f1d1a; }
+.cards small { color: #5f5a50; }
+</style>
+</head>
+<body>
+<main>
+    <h1>TOMBOLA</h1>
+    <p class="sub">Scegli da dove cominciare</p>
+    <div class="rule"><i></i></div>
+    <a class="draw" href="Tombola_Steampunk_con_Smorfia.html">
+        <svg viewBox="0 0 68 68" aria-hidden="true">
+            <circle cx="34" cy="34" r="32" fill="#c59b27"/>
+            <circle cx="34" cy="34" r="26" fill="#0b1c2e" stroke="#fff0b8" stroke-width="1.5"/>
+            <text x="34" y="43" text-anchor="middle" font-family="Cinzel, serif" font-weight="800" font-size="26" fill="#f3d27a">90</text>
+        </svg>
+        <span><strong>Estrazione</strong><small>Sacchetto, numeri estratti e Smorfia napoletana</small></span>
+    </a>
+    <a class="cards" href="Cartelle_Tombola.html">
+        <svg viewBox="0 0 68 68" aria-hidden="true" fill="none" stroke="#1f1d1a">
+            <rect x="2" y="12" width="64" height="44" stroke-width="1.5"/>
+            <path d="M7 22H61V50H7ZM7 31.3H61M7 40.6H61M20.5 22V50M34 22V50M47.5 22V50"/>
+            <g fill="#1f1d1a" stroke="none" font-family="Playfair Display, serif" font-size="8" text-anchor="middle">
+                <text x="13.7" y="29.5">4</text><text x="40.7" y="29.5">52</text><text x="27.2" y="38.8">18</text><text x="54.2" y="38.8">77</text><text x="13.7" y="48.1">9</text><text x="40.7" y="48.1">61</text>
+            </g>
+        </svg>
+        <span><strong>Cartelle</strong><small>Generazione, stampa ed esportazione PDF</small></span>
+    </a>
+</main>
+</body>
+</html>
